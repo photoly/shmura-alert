@@ -38,6 +38,15 @@ details p{font-size:15px;line-height:1.55}
 .manual{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .manual input{flex:1;min-width:110px;padding:10px;font-size:16px;border:1px solid #9db3a4;border-radius:10px}
 .manual button{padding:10px 16px;font-size:15px;border-radius:10px;border:0;background:#1d5c34;color:#fff;cursor:pointer}
+#mapWrap{margin-top:16px;background:rgba(255,255,255,.85);border-radius:16px;padding:12px}
+#mapTitle{font-weight:700;font-size:18px;margin:2px 0 4px}
+#mapHint{font-size:14px;color:#44554a;margin:0 0 10px;line-height:1.45}
+#map{width:100%;height:420px;display:block;border-radius:12px;background:#e8efe4;touch-action:none;cursor:grab}
+#legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:13px;margin-top:10px;color:#2c3a30}
+#legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.25)}
+#mapBtns{display:flex;gap:8px;margin-top:10px}
+#mapBtns button{flex:1;padding:10px 6px;font-size:15px;border-radius:10px;border:2px solid #1d5c34;background:#fff;color:#1d5c34;cursor:pointer;font-weight:600}
 footer{margin-top:24px;font-size:13px;color:#55665b;line-height:1.55}
 [dir=rtl] .manual input{direction:ltr;text-align:left}
 </style>
@@ -60,14 +69,16 @@ footer{margin-top:24px;font-size:13px;color:#55665b;line-height:1.55}
 </div>
 <div id="error"></div>
 <div class="row"><button id="watch"></button></div>
+<section id="mapWrap">
+<div id="mapTitle"></div>
+<p id="mapHint"></p>
+<canvas id="map"></canvas>
+<div id="legend"></div>
+<div id="mapBtns"><button id="mapMe"></button><button id="mapAll"></button></div>
+</section>
 <details>
 <summary id="manualTitle"></summary>
 <p id="manualText"></p>
-<div class="manual">
-<input id="lat" inputmode="decimal" placeholder="31.4610">
-<input id="lon" inputmode="decimal" placeholder="35.3890">
-<button id="checkManual"></button>
-</div>
 <div class="tests" id="tests"></div>
 </details>
 <details>
@@ -102,7 +113,7 @@ errUnavailable:"Телефон не смог определить местопо
 errTimeout:"Определение местоположения заняло слишком долго. Попробуйте ещё раз под открытым небом.",
 errNoGeo:"Этот браузер не умеет определять местоположение. Откройте страницу в Chrome.",
 errGeneric:"Не получилось определить местоположение.",
-manualTitle:"Проверить точку вручную",manualText:"Введите широту и долготу или нажмите тестовую точку:",
+manualTitle:"Тестовые точки",manualText:"Нажмите тестовую точку:",mapTitle:"🗺 Карта заповедников",mapHint:"Нажмите на карту, чтобы проверить место. Красное — מוכרזת, жёлтое — מאושרת, синее — национальный парк. Без интернета карта схематическая, только границы.",mapMe:"📍 Я на карте",mapAll:"Весь Израиль",legDeclared:"מוכרזת",legApproved:"מאושרת",legPark:"Нац. парк",legMe:"Вы",legPin:"Проверяемая точка",
 check:"Проверить",helpTitle:"Как пользоваться",
 helpText:"1. Откройте эту ссылку в браузере Chrome (не внутри WhatsApp или Facebook). 2. Нажмите «Где я сейчас?» и разрешите геолокацию, если браузер спросит. 3. Страница скажет вслух и покажет цветом, в заповеднике вы или нет. Перед лесом откройте страницу дома с интернетом и не закрывайте вкладку — тогда она ответит и без связи: границы уже внутри страницы. Кнопка «Следить за мной» предупреждает голосом и вибрацией при входе в заповедник и выходе из него, пока страница открыта.",
 foot:"Границы: רשות הטבע והגנים (Управление природы и парков Израиля), данные от "+DATA_DATE+", упрощение контуров около 3 м. Это помощник, а не юридический документ: таблички на месте и указания инспектора важнее. Ваше местоположение никуда не отправляется и не сохраняется — проверка происходит прямо на телефоне.",
@@ -126,7 +137,7 @@ errUnavailable:"הטלפון לא הצליח לאתר מיקום. הפעילו G
 errTimeout:"איתור המיקום ארך זמן רב מדי. נסו שוב בשטח פתוח.",
 errNoGeo:"הדפדפן הזה לא יודע לאתר מיקום. פתחו את הדף ב-Chrome.",
 errGeneric:"לא הצלחנו לאתר את המיקום.",
-manualTitle:"בדיקת נקודה ידנית",manualText:"הזינו קו רוחב וקו אורך או לחצו על נקודת בדיקה:",
+manualTitle:"נקודות בדיקה",manualText:"לחצו על נקודת בדיקה:",mapTitle:"🗺 מפת השמורות",mapHint:"לחצו על המפה כדי לבדוק מקום. אדום — מוכרזת, צהוב — מאושרת, כחול — גן לאומי. בלי אינטרנט המפה סכמטית, גבולות בלבד.",mapMe:"📍 אני על המפה",mapAll:"כל ישראל",legDeclared:"מוכרזת",legApproved:"מאושרת",legPark:"גן לאומי",legMe:"אתם",legPin:"נקודה לבדיקה",
 check:"בדיקה",helpTitle:"איך משתמשים",
 helpText:"1. פתחו את הקישור בדפדפן Chrome (לא בתוך WhatsApp או Facebook). 2. לחצו «איפה אני עכשיו?» ואשרו מיקום אם הדפדפן שואל. 3. הדף יגיד בקול ויראה בצבע אם אתם בשמורה. לפני היער פתחו את הדף בבית עם אינטרנט ואל תסגרו את הלשונית — אז הוא יענה גם בלי קליטה: הגבולות כבר בתוך הדף. כפתור «לעקוב אחריי» מזהיר בקול וברטט בכניסה לשמורה וביציאה ממנה, כל עוד הדף פתוח.",
 foot:"גבולות: רשות הטבע והגנים, נתונים מ-"+DATA_DATE+", פישוט קווים של כ-3 מ׳. זהו עוזר ולא מסמך משפטי: השלטים בשטח והוראות הפקח חשובים יותר. המיקום שלכם לא נשלח ולא נשמר בשום מקום — הבדיקה נעשית בטלפון עצמו.",
@@ -150,7 +161,7 @@ errUnavailable:"The phone could not determine the location. Turn on GPS (locatio
 errTimeout:"Finding the location took too long. Try again under open sky.",
 errNoGeo:"This browser cannot determine location. Open the page in Chrome.",
 errGeneric:"Could not determine the location.",
-manualTitle:"Check a point manually",manualText:"Enter latitude and longitude, or tap a test point:",
+manualTitle:"Test points",manualText:"Tap a test point:",mapTitle:"🗺 Reserve map",mapHint:"Tap the map to check a place. Red — מוכרזת, yellow — מאושרת, blue — national park. Without internet the map is schematic, boundaries only.",mapMe:"📍 Me on the map",mapAll:"All Israel",legDeclared:"מוכרזת",legApproved:"מאושרת",legPark:"National park",legMe:"You",legPin:"Checked point",
 check:"Check",helpTitle:"How to use",
 helpText:"1. Open this link in the Chrome browser (not inside WhatsApp or Facebook). 2. Tap “Where am I now?” and allow location if the browser asks. 3. The page will say aloud and show in color whether you are in a reserve. Before the forest, open the page at home with internet and keep the tab open — then it answers without a connection too: the boundaries are already inside the page. The “Watch me” button warns by voice and vibration when you enter or leave a reserve, while the page is open.",
 foot:"Boundaries: רשות הטבע והגנים (Israel Nature and Parks Authority), data of "+DATA_DATE+", outlines simplified to about 3 m. This is a helper, not a legal document: signs on the ground and the inspector's instructions matter more. Your location is never sent or stored anywhere — the check happens on your phone.",
@@ -161,14 +172,18 @@ if(!I18N[lang]){const p=(navigator.language||"en").toLowerCase();lang=p.startsWi
 const $=id=>document.getElementById(id);
 const t=()=>I18N[lang];
 function fmt(s,n){return s.replace("{n}",n);}
-let watching=false,watchId=null,lastKey=null,permState="unknown";
+let watching=false,watchId=null,lastKey=null,permState="unknown",myPos=null,pinPos=null;
 function applyLang(){
  document.documentElement.lang=lang;
  document.documentElement.dir=lang==="he"?"rtl":"ltr";
  $("sub").textContent=t().sub;$("big").textContent=t().big;
  $("watch").textContent=watching?t().watchOn:t().watch;
  $("manualTitle").textContent=t().manualTitle;$("manualText").textContent=t().manualText;
- $("checkManual").textContent=t().check;$("helpTitle").textContent=t().helpTitle;
+ $("helpTitle").textContent=t().helpTitle;
+ $("mapTitle").textContent=t().mapTitle;$("mapHint").textContent=t().mapHint;
+ $("mapMe").textContent=t().mapMe;$("mapAll").textContent=t().mapAll;
+ $("legend").innerHTML='<span><i class="sw" style="background:rgba(211,47,47,.45)"></i>'+t().legDeclared+'</span><span><i class="sw" style="background:rgba(249,168,37,.5)"></i>'+t().legApproved+'</span><span><i class="sw" style="background:rgba(30,100,200,.4)"></i>'+t().legPark+'</span><span>🔵 '+t().legMe+'</span><span>📍 '+t().legPin+'</span>';
+ if(window.__drawMap)window.__drawMap();
  $("helpText").textContent=t().helpText;$("foot").textContent=t().foot;
  document.querySelectorAll(".langs button").forEach(b=>b.classList.toggle("on",b.dataset.lang===lang));
  const tests=$("tests");tests.innerHTML="";
@@ -269,7 +284,8 @@ function speak(text){
   speechSynthesis.cancel();speechSynthesis.speak(u);
  }catch(e){}
 }
-function showResult(lat,lon,accuracy,announce){
+function showResult(lat,lon,accuracy,announce,isPin){
+ if(isPin)pinPos=[lat,lon];else myPos=[lat,lon];
  const{hits,main,dist}=classify(lat,lon);
  const v=verdictOf(main);
  document.body.className=v.cls;
@@ -289,6 +305,7 @@ function showResult(lat,lon,accuracy,announce){
  if(announce&&(key!==lastKey||!watching)){speak(v.say+(main?" "+main.name:""));}
  if(watching&&lastKey!==null&&key!==lastKey&&navigator.vibrate)navigator.vibrate([200,100,200]);
  lastKey=key;
+ if(window.__drawMap)window.__drawMap();
  return v;
 }
 function showError(err){
@@ -346,10 +363,155 @@ $("watch").onclick=()=>{
  $("perm").textContent=t().locating;
  keepAwake();startWatch();
 };
-$("checkManual").onclick=()=>{
- const lat=parseFloat($("lat").value.replace(",",".")),lon=parseFloat($("lon").value.replace(",","."));
- if(isFinite(lat)&&isFinite(lon)){lastKey=null;showResult(lat,lon,null,true);}
-};
+
+/* --- map: online OSM tiles, offline schematic polygons --- */
+(function(){
+ const cv=$("map"),ctx=cv.getContext("2d");
+ let center=[31.4,35.0],zoom=8;
+ const tileCache={};
+ function mercY(lat){const r=lat*Math.PI/180;return Math.log(Math.tan(Math.PI/4+r/2));}
+ function invMercY(y){return (2*Math.atan(Math.exp(y))-Math.PI/2)*180/Math.PI;}
+ function scale(){return 256*Math.pow(2,zoom)/(2*Math.PI);}
+ function project(lat,lon,w,h){
+  const sc=scale();
+  return [w/2+(lon-center[1])*Math.PI/180*sc, h/2-(mercY(lat)-mercY(center[0]))*sc];
+ }
+ function unproject(x,y,w,h){
+  const sc=scale();
+  const lon=center[1]+(x-w/2)/sc*180/Math.PI;
+  const lat=invMercY(mercY(center[0])-(y-h/2)/sc);
+  return [lat,lon];
+ }
+ function drawTiles(w,h){
+  if(!navigator.onLine)return;
+  const z=Math.round(zoom),n=Math.pow(2,z);
+  const sc=256*Math.pow(2,zoom)/(2*Math.PI);
+  const cx=(center[1]+180)/360*n*256, cy=(1-mercY(center[0])/Math.PI)/2*n*256;
+  const x0=cx-w/2,y0=cy-h/2;
+  const tx0=Math.floor(x0/256),tx1=Math.floor((x0+w)/256);
+  const ty0=Math.floor(y0/256),ty1=Math.floor((y0+h)/256);
+  for(let tx=tx0;tx<=tx1;tx++)for(let ty=ty0;ty<=ty1;ty++){
+   if(ty<0||ty>=n)continue;
+   const wx=((tx%n)+n)%n,key=z+"/"+wx+"/"+ty;
+   let img=tileCache[key];
+   if(!img){
+    img=new Image();img.crossOrigin="anonymous";
+    img.onload=()=>draw();img.onerror=()=>{img.failed=true;};
+    img.src="https://tile.openstreetmap.org/"+key+".png";
+    tileCache[key]=img;
+   }
+   if(img.complete&&img.naturalWidth){
+    const ratio=Math.pow(2,zoom-z);
+    ctx.drawImage(img,(tx*256-x0)*ratio,(ty*256-y0)*ratio,256*ratio,256*ratio);
+   }
+  }
+ }
+ function draw(){
+  const dpr=window.devicePixelRatio||1;
+  const w=cv.clientWidth,h=cv.clientHeight;
+  if(!w||!h)return;
+  if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr;}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle=navigator.onLine?"#e8efe4":"#f2f0e6";
+  ctx.fillRect(0,0,w,h);
+  drawTiles(w,h);
+  const tl=unproject(0,0,w,h),br=unproject(w,h,w,h);
+  const minLat=Math.min(tl[0],br[0]),maxLat=Math.max(tl[0],br[0]);
+  const minLon=Math.min(tl[1],br[1]),maxLon=Math.max(tl[1],br[1]);
+  for(const f of feats){
+   const b=f.bbox;
+   if(b[2]<minLon||b[0]>maxLon||b[3]<minLat||b[1]>maxLat)continue;
+   const col=f.type===2?"30,100,200":(f.status===1?"211,47,47":"249,168,37");
+   ctx.beginPath();
+   for(const ring of f.rings){
+    const n=ring.length/2;
+    for(let i=0;i<n;i++){
+     const pt=project(ring[i*2+1],ring[i*2],w,h);
+     if(i===0)ctx.moveTo(pt[0],pt[1]);else ctx.lineTo(pt[0],pt[1]);
+    }
+    ctx.closePath();
+   }
+   ctx.fillStyle="rgba("+col+",0.35)";
+   ctx.fill("evenodd");
+   ctx.strokeStyle="rgba("+col+",0.9)";
+   ctx.lineWidth=1.2;
+   ctx.stroke();
+  }
+  if(myPos){
+   const pt=project(myPos[0],myPos[1],w,h);
+   ctx.beginPath();ctx.arc(pt[0],pt[1],8,0,7);
+   ctx.fillStyle="#1565c0";ctx.fill();
+   ctx.lineWidth=3;ctx.strokeStyle="#fff";ctx.stroke();
+  }
+  if(pinPos){
+   const pt=project(pinPos[0],pinPos[1],w,h);
+   ctx.font="26px system-ui";ctx.textAlign="center";
+   ctx.fillText("📍",pt[0],pt[1]);
+  }
+  ctx.font="10px system-ui";ctx.textAlign="right";ctx.fillStyle="rgba(0,0,0,.55)";
+  if(navigator.onLine)ctx.fillText("© OpenStreetMap",w-6,h-6);
+ }
+ window.__drawMap=draw;
+ window.addEventListener("resize",draw);
+ window.addEventListener("online",draw);
+ window.addEventListener("offline",draw);
+ /* pan / pinch / tap */
+ const pointers=new Map();
+ let moved=0,lastPinch=0,downAt=0;
+ cv.addEventListener("pointerdown",e=>{
+  cv.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,[e.offsetX,e.offsetY]);
+  moved=0;downAt=Date.now();
+ });
+ cv.addEventListener("pointermove",e=>{
+  if(!pointers.has(e.pointerId))return;
+  const prev=pointers.get(e.pointerId);
+  pointers.set(e.pointerId,[e.offsetX,e.offsetY]);
+  const w=cv.clientWidth,h=cv.clientHeight;
+  if(pointers.size===1){
+   const dx=e.offsetX-prev[0],dy=e.offsetY-prev[1];
+   moved+=Math.abs(dx)+Math.abs(dy);
+   const c=unproject(w/2-dx,h/2-dy,w,h);
+   center=c;draw();
+  }else if(pointers.size===2){
+   const pts=[...pointers.values()];
+   const d=Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]);
+   if(lastPinch){
+    zoom=Math.max(7,Math.min(16,zoom+Math.log2(d/lastPinch)));
+    moved+=10;draw();
+   }
+   lastPinch=d;
+  }
+ });
+ function endPointer(e){
+  const wasTap=pointers.size===1&&moved<8&&Date.now()-downAt<600;
+  pointers.delete(e.pointerId);
+  if(pointers.size<2)lastPinch=0;
+  if(wasTap){
+   const w=cv.clientWidth,h=cv.clientHeight;
+   const ll=unproject(e.offsetX,e.offsetY,w,h);
+   lastKey=null;showResult(ll[0],ll[1],null,true,true);
+   $("result").scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
+ }
+ cv.addEventListener("pointerup",endPointer);
+ cv.addEventListener("pointercancel",e=>{pointers.delete(e.pointerId);lastPinch=0;});
+ cv.addEventListener("wheel",e=>{
+  e.preventDefault();
+  zoom=Math.max(7,Math.min(16,zoom+(e.deltaY<0?0.5:-0.5)));
+  draw();
+ },{passive:false});
+ $("mapAll").onclick=()=>{center=[31.4,35.0];zoom=8;draw();};
+ $("mapMe").onclick=()=>{
+  if(myPos){center=myPos.slice();zoom=Math.max(zoom,12);draw();return;}
+  if(!navigator.geolocation)return;
+  navigator.geolocation.getCurrentPosition(p=>{
+   myPos=[p.coords.latitude,p.coords.longitude];
+   center=myPos.slice();zoom=Math.max(zoom,12);draw();
+  },err=>showError(err),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+ };
+ draw();
+})();
 applyLang();
 </script>
 </body>
