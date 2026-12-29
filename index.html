@@ -371,13 +371,13 @@ $("watch").onclick=()=>{
  const tileCache={};
  function mercY(lat){const r=lat*Math.PI/180;return Math.log(Math.tan(Math.PI/4+r/2));}
  function invMercY(y){return (2*Math.atan(Math.exp(y))-Math.PI/2)*180/Math.PI;}
- function scale(){return 256*Math.pow(2,zoom)/(2*Math.PI);}
- function project(lat,lon,w,h){
-  const sc=scale();
-  return [w/2+(lon-center[1])*Math.PI/180*sc, h/2-(mercY(lat)-mercY(center[0]))*sc];
+ function scaleAt(z){return 256*Math.pow(2,z)/(2*Math.PI);}
+ function projectAt(lat,lon,w,h,c,z){
+  const sc=scaleAt(z);
+  return [w/2+(lon-c[1])*Math.PI/180*sc, h/2-(mercY(lat)-mercY(c[0]))*sc];
  }
  function unproject(x,y,w,h){
-  const sc=scale();
+  const sc=scaleAt(zoom);
   const lon=center[1]+(x-w/2)/sc*180/Math.PI;
   const lat=invMercY(mercY(center[0])-(y-h/2)/sc);
   return [lat,lon];
@@ -385,7 +385,6 @@ $("watch").onclick=()=>{
  function drawTiles(w,h){
   if(!navigator.onLine)return;
   const z=Math.round(zoom),n=Math.pow(2,z);
-  const sc=256*Math.pow(2,zoom)/(2*Math.PI);
   const cx=(center[1]+180)/360*n*256, cy=(1-mercY(center[0])/Math.PI)/2*n*256;
   const x0=cx-w/2,y0=cy-h/2;
   const tx0=Math.floor(x0/256),tx1=Math.floor((x0+w)/256);
@@ -406,6 +405,48 @@ $("watch").onclick=()=>{
    }
   }
  }
+ /* polygons are pre-rendered to an offscreen layer (2x viewport);
+    during pan/pinch the layer is just blitted with a transform,
+    so colored areas move in sync with the map */
+ const layer=document.createElement("canvas");
+ let layerCenter=null,layerZoom=null,layerW=0,layerH=0,rebuildTimer=null;
+ function renderLayer(w,h){
+  const dpr=window.devicePixelRatio||1;
+  layerW=w*2;layerH=h*2;
+  layer.width=layerW*dpr;layer.height=layerH*dpr;
+  const lc=layer.getContext("2d");
+  lc.setTransform(dpr,0,0,dpr,0,0);
+  lc.clearRect(0,0,layerW,layerH);
+  layerCenter=center.slice();layerZoom=zoom;
+  const sc=scaleAt(zoom);
+  const dLon=(layerW/2)/sc*180/Math.PI;
+  const minLon=center[1]-dLon,maxLon=center[1]+dLon;
+  const topLat=invMercY(mercY(center[0])+(layerH/2)/sc);
+  const botLat=invMercY(mercY(center[0])-(layerH/2)/sc);
+  for(const f of feats){
+   const b=f.bbox;
+   if(b[2]<minLon||b[0]>maxLon||b[3]<botLat||b[1]>topLat)continue;
+   const col=f.type===2?"30,100,200":(f.status===1?"211,47,47":"249,168,37");
+   lc.beginPath();
+   for(const ring of f.rings){
+    const n=ring.length/2;
+    for(let i=0;i<n;i++){
+     const pt=projectAt(ring[i*2+1],ring[i*2],layerW,layerH,layerCenter,layerZoom);
+     if(i===0)lc.moveTo(pt[0],pt[1]);else lc.lineTo(pt[0],pt[1]);
+    }
+    lc.closePath();
+   }
+   lc.fillStyle="rgba("+col+",0.35)";
+   lc.fill("evenodd");
+   lc.strokeStyle="rgba("+col+",0.9)";
+   lc.lineWidth=1.2;
+   lc.stroke();
+  }
+ }
+ function scheduleRebuild(w,h){
+  clearTimeout(rebuildTimer);
+  rebuildTimer=setTimeout(()=>{renderLayer(w,h);draw();},160);
+ }
  function draw(){
   const dpr=window.devicePixelRatio||1;
   const w=cv.clientWidth,h=cv.clientHeight;
@@ -415,36 +456,22 @@ $("watch").onclick=()=>{
   ctx.fillStyle=navigator.onLine?"#e8efe4":"#f2f0e6";
   ctx.fillRect(0,0,w,h);
   drawTiles(w,h);
-  const tl=unproject(0,0,w,h),br=unproject(w,h,w,h);
-  const minLat=Math.min(tl[0],br[0]),maxLat=Math.max(tl[0],br[0]);
-  const minLon=Math.min(tl[1],br[1]),maxLon=Math.max(tl[1],br[1]);
-  for(const f of feats){
-   const b=f.bbox;
-   if(b[2]<minLon||b[0]>maxLon||b[3]<minLat||b[1]>maxLat)continue;
-   const col=f.type===2?"30,100,200":(f.status===1?"211,47,47":"249,168,37");
-   ctx.beginPath();
-   for(const ring of f.rings){
-    const n=ring.length/2;
-    for(let i=0;i<n;i++){
-     const pt=project(ring[i*2+1],ring[i*2],w,h);
-     if(i===0)ctx.moveTo(pt[0],pt[1]);else ctx.lineTo(pt[0],pt[1]);
-    }
-    ctx.closePath();
-   }
-   ctx.fillStyle="rgba("+col+",0.35)";
-   ctx.fill("evenodd");
-   ctx.strokeStyle="rgba("+col+",0.9)";
-   ctx.lineWidth=1.2;
-   ctx.stroke();
-  }
+  if(!layerCenter||layerW!==w*2||layerH!==h*2)renderLayer(w,h);
+  const ratio=Math.pow(2,zoom-layerZoom);
+  const cpt=projectAt(layerCenter[0],layerCenter[1],w,h,center,zoom);
+  const dx=cpt[0]-layerW/2*ratio,dy=cpt[1]-layerH/2*ratio;
+  ctx.drawImage(layer,dx,dy,layerW*ratio,layerH*ratio);
+  const needRebuild=Math.abs(zoom-layerZoom)>0.6||
+   dx>-w*0.15||dy>-h*0.15||dx+layerW*ratio<w*1.15||dy+layerH*ratio<h*1.15;
+  if(needRebuild)scheduleRebuild(w,h);
   if(myPos){
-   const pt=project(myPos[0],myPos[1],w,h);
+   const pt=projectAt(myPos[0],myPos[1],w,h,center,zoom);
    ctx.beginPath();ctx.arc(pt[0],pt[1],8,0,7);
    ctx.fillStyle="#1565c0";ctx.fill();
    ctx.lineWidth=3;ctx.strokeStyle="#fff";ctx.stroke();
   }
   if(pinPos){
-   const pt=project(pinPos[0],pinPos[1],w,h);
+   const pt=projectAt(pinPos[0],pinPos[1],w,h,center,zoom);
    ctx.font="26px system-ui";ctx.textAlign="center";
    ctx.fillText("📍",pt[0],pt[1]);
   }
@@ -452,12 +479,16 @@ $("watch").onclick=()=>{
   if(navigator.onLine)ctx.fillText("© OpenStreetMap",w-6,h-6);
  }
  window.__drawMap=draw;
- window.addEventListener("resize",draw);
+ window.addEventListener("resize",()=>{layerCenter=null;draw();});
  window.addEventListener("online",draw);
  window.addEventListener("offline",draw);
  /* pan / pinch / tap */
  const pointers=new Map();
- let moved=0,lastPinch=0,downAt=0;
+ let moved=0,lastPinch=0,downAt=0,rafPending=false;
+ function requestDraw(){
+  if(rafPending)return;rafPending=true;
+  requestAnimationFrame(()=>{rafPending=false;draw();});
+ }
  cv.addEventListener("pointerdown",e=>{
   cv.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,[e.offsetX,e.offsetY]);
@@ -471,14 +502,14 @@ $("watch").onclick=()=>{
   if(pointers.size===1){
    const dx=e.offsetX-prev[0],dy=e.offsetY-prev[1];
    moved+=Math.abs(dx)+Math.abs(dy);
-   const c=unproject(w/2-dx,h/2-dy,w,h);
-   center=c;draw();
+   center=unproject(w/2-dx,h/2-dy,w,h);
+   requestDraw();
   }else if(pointers.size===2){
    const pts=[...pointers.values()];
    const d=Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]);
    if(lastPinch){
     zoom=Math.max(7,Math.min(16,zoom+Math.log2(d/lastPinch)));
-    moved+=10;draw();
+    moved+=10;requestDraw();
    }
    lastPinch=d;
   }
@@ -487,6 +518,7 @@ $("watch").onclick=()=>{
   const wasTap=pointers.size===1&&moved<8&&Date.now()-downAt<600;
   pointers.delete(e.pointerId);
   if(pointers.size<2)lastPinch=0;
+  if(pointers.size===0)scheduleRebuild(cv.clientWidth,cv.clientHeight);
   if(wasTap){
    const w=cv.clientWidth,h=cv.clientHeight;
    const ll=unproject(e.offsetX,e.offsetY,w,h);
@@ -499,15 +531,16 @@ $("watch").onclick=()=>{
  cv.addEventListener("wheel",e=>{
   e.preventDefault();
   zoom=Math.max(7,Math.min(16,zoom+(e.deltaY<0?0.5:-0.5)));
-  draw();
+  requestDraw();
+  scheduleRebuild(cv.clientWidth,cv.clientHeight);
  },{passive:false});
- $("mapAll").onclick=()=>{center=[31.4,35.0];zoom=8;draw();};
+ $("mapAll").onclick=()=>{center=[31.4,35.0];zoom=8;layerCenter=null;draw();};
  $("mapMe").onclick=()=>{
-  if(myPos){center=myPos.slice();zoom=Math.max(zoom,12);draw();return;}
+  if(myPos){center=myPos.slice();zoom=Math.max(zoom,12);layerCenter=null;draw();return;}
   if(!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(p=>{
    myPos=[p.coords.latitude,p.coords.longitude];
-   center=myPos.slice();zoom=Math.max(zoom,12);draw();
+   center=myPos.slice();zoom=Math.max(zoom,12);layerCenter=null;draw();
   },err=>showError(err),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
  };
  draw();
